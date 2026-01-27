@@ -38,7 +38,7 @@ class PokemonImageScraper:
         self.base_image_url = "https://assets.pokemon.com/assets/cms2/img/pokedex/detail"
         self.session = requests.Session()
         self.session.headers.update({
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         })
         
     def get_pokemon_image_url(self, pokemon_number: int) -> str:
@@ -67,7 +67,7 @@ class PokemonImageScraper:
             True if successful, False otherwise
         """
         try:
-            response = self.session.get(image_url, timeout=30, stream=True)
+            response = self.session.get(image_url, timeout=15, stream=True)
             response.raise_for_status()
             
             filepath = self.output_dir / filename
@@ -183,7 +183,7 @@ def main():
     args = parser.parse_args()
     
     if args.verbose:
-        logger.setLevel(logging.DEBUG)
+        logging.getLogger().setLevel(logging.DEBUG)
     
     scraper = PokemonImageScraper(output_dir=args.output)
     scraper.scrape_all(start=args.start, end=args.end, delay=args.delay)
