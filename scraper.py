@@ -6,12 +6,9 @@ This script downloads Pokemon images from the official Pokemon assets server.
 It downloads images for all Pokemon (1-1025) from the known asset URLs.
 """
 
-import os
-import sys
 import time
 import logging
 import requests
-from typing import Optional
 from pathlib import Path
 
 
