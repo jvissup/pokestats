@@ -106,7 +106,7 @@
 
         <div id="card" class="panel" style="padding:14px;">
           <div style="display:flex; gap:16px; align-items:center; margin-bottom:12px;">
-            <img id="monImage" src="" alt="Pokemon" style="width:96px; height:96px; display:none; border-radius:8px; background:#1f2937;" onerror="this.style.display='none';" />
+            <img id="monImage" src="" alt="" style="width:96px; height:96px; display:none; border-radius:8px; background:#1f2937;" onerror="this.style.display='none';" />
             <div style="flex:1;">
               <div id="monName" style="font-weight:800; font-size:18px; margin-bottom:4px;">Load data + Start game to begin</div>
               <div id="monNumber" style="font-size:14px; color:#94a3b8;"></div>
@@ -1363,8 +1363,10 @@
     }
     monNameEl.textContent = `#${step+1}/6 — ${mon.name}`;
     monNumberEl.textContent = mon.number ? `Pokédex #${mon.number}` : '';
-    if(mon.number){
-      monImageEl.src = `https://assets.pokemon.com/assets/cms2/img/pokedex/detail/${mon.number}.png`;
+    if(mon.number && /^\d{3}$/.test(mon.number)){
+      const validNumber = mon.number.replace(/[^0-9]/g, '');
+      monImageEl.src = `https://assets.pokemon.com/assets/cms2/img/pokedex/detail/${validNumber}.png`;
+      monImageEl.alt = `Pokemon: ${mon.name}`;
       monImageEl.style.display = 'block';
     } else {
       monImageEl.style.display = 'none';
