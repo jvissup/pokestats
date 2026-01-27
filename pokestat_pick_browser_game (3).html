@@ -1365,9 +1365,16 @@
     monNumberEl.textContent = mon.number ? `Pokédex #${mon.number}` : '';
     if(mon.number && /^\d{3}$/.test(mon.number)){
       const validNumber = mon.number.replace(/[^0-9]/g, '');
-      monImageEl.src = `https://assets.pokemon.com/assets/cms2/img/pokedex/detail/${validNumber}.png`;
+      // Try local image first, fallback to CDN on error
+      monImageEl.src = `pokemon_images/${validNumber}.png`;
+      monImageEl.onerror = () => {
+        monImageEl.src = `https://assets.pokemon.com/assets/cms2/img/pokedex/detail/${validNumber}.png`;
+        monImageEl.onerror = null; // Prevent infinite loop
+      };
       monImageEl.alt = `Pokemon: ${mon.name}`;
       monImageEl.style.display = 'block';
+      // Broadcast to display window
+      if(window.broadcastPokemon) window.broadcastPokemon(mon.name, validNumber);
     } else {
       monImageEl.style.display = 'none';
     }
@@ -1595,6 +1602,12 @@
   // Default load & run tests
   loadEmbeddedData();
   runSelfTests();
+
+  // Broadcast channel for syncing with display window
+  const broadcastChannel = new BroadcastChannel('pokemon-display');
+  window.broadcastPokemon = (name, number) => {
+    broadcastChannel.postMessage({ type: 'pokemon-update', name, number });
+  };
   </script>
 </body>
 </html>

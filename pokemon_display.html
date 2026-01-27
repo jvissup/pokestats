@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pokémon Display</title>
+  <style>
+    :root { 
+      --bg:#0f172a; 
+      --panel:#111827; 
+      --text:#e5e7eb; 
+      --accent:#22d3ee; 
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      padding:0;
+      overflow:hidden;
+    }
+    body{
+      font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial;
+      background:radial-gradient(1200px 600px at 30% 0%,#0b1224 0%,var(--bg) 45%);
+      color:var(--text);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .container{
+      text-align:center;
+      max-width:800px;
+      padding:40px;
+    }
+    .waiting-message{
+      font-size:24px;
+      color:#94a3b8;
+      margin-bottom:20px;
+    }
+    .pokemon-card{
+      background:linear-gradient(180deg,#0b1220,var(--panel));
+      border:2px solid #1f2937;
+      border-radius:24px;
+      padding:60px;
+      box-shadow:0 20px 60px rgba(0,0,0,0.5);
+      display:none;
+    }
+    .pokemon-card.active{
+      display:block;
+      animation:fadeIn 0.5s ease-in;
+    }
+    @keyframes fadeIn{
+      from{opacity:0;transform:scale(0.9)}
+      to{opacity:1;transform:scale(1)}
+    }
+    .pokemon-image{
+      width:300px;
+      height:300px;
+      margin:0 auto 30px;
+      display:block;
+      filter:drop-shadow(0 10px 30px rgba(34,211,238,0.3));
+    }
+    .pokemon-name{
+      font-size:64px;
+      font-weight:900;
+      color:var(--accent);
+      margin:0 0 10px;
+      text-transform:uppercase;
+      letter-spacing:2px;
+      text-shadow:0 4px 12px rgba(34,211,238,0.5);
+    }
+    .pokemon-number{
+      font-size:32px;
+      color:#94a3b8;
+      margin:0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="waitingMessage" class="waiting-message">
+      Waiting for Pokémon from game...
+    </div>
+    <div id="pokemonCard" class="pokemon-card">
+      <img id="pokemonImage" class="pokemon-image" src="" alt="" />
+      <h1 id="pokemonName" class="pokemon-name"></h1>
+      <p id="pokemonNumber" class="pokemon-number"></p>
+    </div>
+  </div>
+
+  <script>
+    // Elements
+    const waitingMessage = document.getElementById('waitingMessage');
+    const pokemonCard = document.getElementById('pokemonCard');
+    const pokemonImage = document.getElementById('pokemonImage');
+    const pokemonName = document.getElementById('pokemonName');
+    const pokemonNumber = document.getElementById('pokemonNumber');
+
+    // Listen for broadcasts from the main game
+    const broadcastChannel = new BroadcastChannel('pokemon-display');
+    
+    broadcastChannel.onmessage = (event) => {
+      if (event.data.type === 'pokemon-update') {
+        const { name, number } = event.data;
+        
+        // Hide waiting message, show card
+        waitingMessage.style.display = 'none';
+        pokemonCard.classList.remove('active');
+        
+        // Small delay for animation reset
+        setTimeout(() => {
+          // Update content
+          pokemonName.textContent = name;
+          pokemonNumber.textContent = `Pokédex #${number}`;
+          
+          // Try local image first, fallback to CDN
+          pokemonImage.src = `pokemon_images/${number}.png`;
+          pokemonImage.onerror = () => {
+            pokemonImage.src = `https://assets.pokemon.com/assets/cms2/img/pokedex/detail/${number}.png`;
+            pokemonImage.onerror = null;
+          };
+          pokemonImage.alt = `Pokemon: ${name}`;
+          
+          // Show card with animation
+          pokemonCard.classList.add('active');
+        }, 50);
+      }
+    };
+
+    // Connection status
+    console.log('Pokemon Display ready - waiting for game updates...');
+  </script>
+</body>
+</html>
