@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PokéStat Pick — Browser Game</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#111827; --text:#e5e7eb; --accent:#22d3ee; --accent2:#a78bfa; --good:#34d399; --bad:#fb7185; }
+    html,body{height:100%}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial,"Apple Color Emoji","Segoe UI Emoji";background:radial-gradient(1200px 600px at 30% 0%,#0b1224 0%,var(--bg) 45%);color:var(--text)}
+    .container{max-width:1200px;margin:0 auto;padding:24px 16px 80px}
+    h1{font-size:28px;margin:0 0 12px}
+    .sub{color:#94a3b8;margin-bottom:18px}
+    .panel{background:linear-gradient(180deg,#0b1220,var(--panel));border:1px solid #1f2937;border-radius:16px;padding:16px}
+    .row{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:980px){.row{grid-template-columns:1.25fr 1fr}}
+    .controls{display:grid;gap:12px;align-items:start}
+    .controls .group{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .controls label{display:inline-flex;gap:8px;align-items:center;font-size:14px;color:#cbd5e1}
+    .controls input[type=checkbox]{accent-color:var(--accent)}
+    .controls input[type=radio]{accent-color:var(--accent2)}
+    .btn{cursor:pointer;border:1px solid #1f2937;background:#0b1220;color:var(--text);padding:10px 14px;border-radius:10px;font-weight:600;transition:transform .06s,background .2s,border-color .2s}
+    .btn:hover{transform:translateY(-1px);border-color:#334155;background:#0e1626}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+    .btn-primary{background:linear-gradient(180deg,#0ea5b8,#0891b2);border-color:#0ea5b8}
+    .btn-primary:hover{background:linear-gradient(180deg,#22d3ee,#06b6d4)}
+    .file{display:inline-flex;gap:10px;align-items:center}
+    .status{font-size:13px;color:#a3a3a3;display:grid;gap:6px}
+    .status .dot{display:inline-block;width:8px;height:8px;border-radius:999px;background:var(--good);margin-right:6px}
+    .game{display:grid;gap:16px}
+    .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .stat{background:#0b1220;border:1px solid #1f2937;border-radius:12px;padding:10px;display:grid;gap:4px}
+    .stat .label{font-size:12px;color:#a3a3a3}
+    .stat .value{font-size:18px;font-weight:800}
+    .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .kpi{background:#0b1220;border:1px solid #1f2937;border-radius:12px;padding:10px}
+    .kpi .ttl{font-size:12px;color:#a3a3a3}
+    .kpi .num{font-size:22px;font-weight:800}
+    .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid #1f2937;color:#d1d5db;background:#0b1220;padding:6px 10px;border-radius:999px}
+    .used{background:#111827;color:#94a3b8;border-color:#334155;text-decoration:line-through}
+    .hint-high{outline:2px solid var(--good)}
+    .hint-low{outline:2px solid var(--bad)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px 10px;border-bottom:1px solid #1f2937}
+    th{text-align:left;color:#cbd5e1;font-weight:600;font-size:13px}
+    td{font-size:13px;color:#e5e7eb}
+    .tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    .tier{background:#0b1220;border:1px solid #1f2937;border-radius:12px;padding:10px;font-size:12px;color:#cbd5e1}
+    .tier strong{font-size:14px;color:#f3f4f6}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(max-width:760px){.two-col{grid-template-columns:1fr}}
+    .actions button{font-size:12px;padding:6px 10px}
+    .dim{opacity:0.8}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>PokéStat Pick — Browser Game</h1>
+    <div class="sub">Pick exactly one stat from each of 6 Pokémon. Each stat (HP / Atk / Def / SpA / SpD / Spe) can only be used once. Now supports <b>Custom (truly manual)</b> mode where you choose the Pokémon from your CSV.</div>
+
+    <div class="row">
+      <div class="panel controls">
+        <div class="group">
+          <button id="btnLoadSample" class="btn">Load sample data</button>
+          <button id="btnLoadServer" class="btn">Load server file (/mnt/data/Book1.xlsx)</button>
+          <label class="file"><input type="file" id="fileInput" accept=".xlsx,.xls,.csv" /> <span>or upload CSV/XLSX</span></label>
+        </div>
+        <div class="group">
+          <label><input type="checkbox" id="cbIncludeLegendaries" checked /> Allow Legendaries/Mythicals</label>
+          <label><input type="checkbox" id="cbExcludeMegas" checked /> Exclude Mega/Primal/Eternamax</label>
+        </div>
+        <div class="group">
+          <label><input type="radio" name="mode" value="manual" checked /> Manual (random draw)</label>
+          <label><input type="radio" name="mode" value="high" /> Aim high (auto)</label>
+          <label><input type="radio" name="mode" value="low" /> Aim low (auto)</label>
+          <label><input type="radio" name="mode" value="standard" /> Standard (random auto)</label>
+          <label><input type="radio" name="mode" value="choose" /> Custom (pick Pokémon)</label>
+        </div>
+        <div class="panel" style="display:grid; gap:10px;">
+          <div class="two-col">
+            <label>Player name <input id="playerName" placeholder="Anonymous" style="width:100%; padding:8px; border-radius:8px; border:1px solid #1f2937; background:#0b1220; color:var(--text);"/></label>
+            <label>Webhook URL (optional) <input id="webhookUrl" placeholder="https://example.com/hook" style="width:100%; padding:8px; border-radius:8px; border:1px solid #1f2937; background:#0b1220; color:var(--text);"/></label>
+          </div>
+          <div class="two-col">
+            <label><input type="checkbox" id="cbSaveLocal" checked /> Save attempts to browser log (global)</label>
+            <label><input type="checkbox" id="cbLogThisRun" checked /> Log <b>this</b> run</label>
+            <div style="display:flex; gap:8px; justify-content:flex-end;">
+              <button id="btnExportCSV" class="btn">Export CSV</button>
+              <button id="btnClearLog" class="btn">Clear Log</button>
+            </div>
+          </div>
+          <div class="status" id="statusBox"></div>
+        </div>
+        <div class="group">
+          <button id="btnStart" class="btn btn-primary">Start game</button>
+          <button id="btnPlayAgain" class="btn" disabled>Play again</button>
+        </div>
+      </div>
+
+      <div class="panel game">
+        <div class="kpis">
+          <div class="kpi"><div class="ttl">Step</div><div class="num" id="kStep">–</div></div>
+          <div class="kpi"><div class="ttl">Total</div><div class="num" id="kTotal">0</div></div>
+          <div class="kpi"><div class="ttl">Prize</div><div class="num" id="kPrize">–</div></div>
+        </div>
+        <div id="usedStats" class="badges"></div>
+
+        <div id="card" class="panel" style="padding:14px;">
+          <div id="monName" style="font-weight:800; font-size:18px; margin-bottom:8px;">Load data + Start game to begin</div>
+          <div id="monStats" class="stats-grid"></div>
+        </div>
+
+        <!-- Custom (truly manual) picker UI -->
+        <div id="customModeBox" class="panel" style="display:none; gap:10px;">
+          <div class="two-col">
+            <label style="width:100%">Choose Pokémon
+              <input id="monPickerInput" list="monPickerList" placeholder="Type to search (exact or partial name)" style="width:100%; padding:8px; border-radius:8px; border:1px solid #1f2937; background:#0b1220; color:var(--text);" />
+            </label>
+            <div style="display:flex; align-items:flex-end; gap:8px;">
+              <button id="btnChooseMon" class="btn">Load Pokémon</button>
+              <label id="lblAllowDupes" class="dim"><input type="checkbox" id="cbAllowDupes" /> Allow duplicate Pokémon (custom)</label>
+            </div>
+          </div>
+          <datalist id="monPickerList"></datalist>
+          <div id="customHelp" class="sub" style="margin:6px 0 0;">Pick a Pokémon above, then choose a stat below. Each stat can only be used once across the 6 picks.</div>
+        </div>
+
+        <div>
+          <div style="font-weight:700; margin-bottom:6px;">Your picks</div>
+          <div style="max-height:220px; overflow:auto; border:1px solid #1f2937; border-radius:10px;">
+            <table>
+              <thead><tr><th>#</th><th>Pokémon</th><th>Stat</th><th>Value</th></tr></thead>
+              <tbody id="picks"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-weight:700; margin: 8px 0;">Recent attempts (browser log)</div>
+          <div style="max-height:300px; overflow:auto; border: 1px solid #1f2937; border-radius: 10px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th><th>Player</th><th>Mode</th><th>Total</th><th>Prize</th><th>Legends</th><th>Megas</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-weight:700; margin-bottom:6px;">Prize tiers</div>
+          <div class="tiers">
+            <div class="tier"><strong>&lt;100</strong><br/>PSA Card</div>
+            <div class="tier"><strong>100–200</strong><br/>2 packs</div>
+            <div class="tier"><strong>200–300</strong><br/>Sleeved English Pack</div>
+            <div class="tier"><strong>300–500</strong><br/>JP pack</div>
+            <div class="tier"><strong>500–600</strong><br/>Booster Bundle</div>
+            <div class="tier"><strong>600–700</strong><br/>3pack</div>
+            <div class="tier"><strong>700–800</strong><br/>ETB</div>
+            <div class="tier"><strong>800+</strong><br/>PC ETB</div>
+          </div>
+            <div class="tier"><strong>100–200</strong><br/>Destined Rivals Booster Bundle</div>
+            <div class="tier"><strong>200–300</strong><br/>Sleeved English Pack</div>
+            <div class="tier"><strong>300–500</strong><br/>jp pack</div>
+            <div class="tier"><strong>500–600</strong><br/>jp pack</div>
+            <div class="tier"><strong>600–700</strong><br/>3pack</div>
+            <div class="tier"><strong>700–800</strong><br/>etb</div>
+            <div class="tier"><strong>800+</strong><br/>PC ETB</div>
+          </div>
+        </div>
+
+        <!-- EV & Pricing Panel -->
+        <div class="panel" id="evPanel" style="margin-top:10px; display:grid; gap:10px;">
+          <div style="font-weight:700;">EV & Pricing (based on current dataset & filters)</div>
+          <div class="two-col">
+            <div>
+              <table>
+                <thead><tr><th>Tier</th><th>Cost (your COGS)</th></tr></thead>
+                <tbody id="tierCostRows"></tbody>
+              </table>
+              <div class="sub">Defaults use your latest numbers. "3pack" defaults to 3 × Sleeved English Pack.</div>
+            </div>
+            <div>
+              <label>Trials <input id="evTrials" type="number" value="50000" min="1000" step="1000" style="width:120px; padding:6px; border-radius:8px; border:1px solid #1f2937; background:#0b1220; color:var(--text);"></label>
+              <label style="margin-left:16px;">Target margin <input id="evMargin" type="number" value="40" min="0" max="90" step="1" style="width:100px; padding:6px; border-radius:8px; border:1px solid #1f2937; background:#0b1220; color:var(--text);"> %</label>
+              <div style="margin-top:10px; display:flex; gap:10px;">
+                <button id="btnRunEV" class="btn btn-primary">Run EV & Pricing</button>
+                <button id="btnResetCosts" class="btn">Reset Costs</button>
+              </div>
+            </div>
+          </div>
+          <div id="evResults"></div>
+        </div>
+
+        <div class="footer">Tip: Use <b>Aim high</b> or <b>Aim low</b> to autoplay; attempts can be logged selectively and exported to CSV. Sample data loads automatically. You can also try the server file at <code>/mnt/data/Book1.xlsx</code>.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  "use strict";
+  // DOM refs & state
+  const DEFAULT_SERVER_PATH = "/mnt/data/Book1.xlsx";
+  const statusBox = document.getElementById('statusBox');
+  const btnLoadSample = document.getElementById('btnLoadSample');
+  const btnLoadServer = document.getElementById('btnLoadServer');
+  const fileInput = document.getElementById('fileInput');
+  const cbIncludeLegendaries = document.getElementById('cbIncludeLegendaries');
+  const cbExcludeMegas = document.getElementById('cbExcludeMegas');
+  const btnStart = document.getElementById('btnStart');
+  const btnPlayAgain = document.getElementById('btnPlayAgain');
+  const kStep = document.getElementById('kStep');
+  const kTotal = document.getElementById('kTotal');
+  const kPrize = document.getElementById('kPrize');
+  const usedStatsEl = document.getElementById('usedStats');
+  const monNameEl = document.getElementById('monName');
+  const monStatsEl = document.getElementById('monStats');
+  const picksEl = document.getElementById('picks');
+  const playerNameInput = document.getElementById('playerName');
+  const webhookUrlInput = document.getElementById('webhookUrl');
+  const cbSaveLocal = document.getElementById('cbSaveLocal');
+  const cbLogThisRun = document.getElementById('cbLogThisRun');
+  const btnExportCSV = document.getElementById('btnExportCSV');
+  const btnClearLog = document.getElementById('btnClearLog');
+  const logTableBody = document.getElementById('logTableBody');
+  const customModeBox = document.getElementById('customModeBox');
+  const monPickerInput = document.getElementById('monPickerInput');
+  const monPickerList = document.getElementById('monPickerList');
+  const btnChooseMon = document.getElementById('btnChooseMon');
+  const cbAllowDupes = document.getElementById('cbAllowDupes');
+
+  let rawRows = [], pool = [], datasetMeta = { source:'none', filename:null, count:0 };
+  const STAT_KEYS = ["hp","attack","defense","spa","spd","speed"];
+  const STAT_LABELS = ["HP","Attack","Defense","Sp. Atk","Sp. Def","Speed"];
+
+  // Local storage keys & helpers
+  const LS_KEYS = { attempts:'pokestat_attempts_v1', name:'pokestat_player_name', webhook:'pokestat_webhook_url', saveLocal:'pokestat_save_local_default' };
+  function getLog(){ try{return JSON.parse(localStorage.getItem(LS_KEYS.attempts)||'[]')}catch{return[]} }
+  function setLog(rows){ localStorage.setItem(LS_KEYS.attempts, JSON.stringify(rows)); refreshLogTable(); }
+  function ensureIdsInLog(){ const raw=localStorage.getItem(LS_KEYS.attempts); if(!raw) return; let changed=false, log; try{log=JSON.parse(raw)||[]}catch{return} for(const r of log){ if(!r.id){ r.id=randomId(); changed=true; } } if(changed) localStorage.setItem(LS_KEYS.attempts, JSON.stringify(log)); }
+  function appendToLog(obj){ const log=getLog(); log.unshift(obj); if(log.length>5000) log.length=5000; setLog(log); }
+  function deleteFromLog(id){ const log=getLog().filter(r=>r.id!==id); setLog(log); }
+
+  // Utils
+  function setStatus(lines){ if(!Array.isArray(lines)) lines=[String(lines??'')]; statusBox.innerHTML=lines.map(x=>`<div><span class="dot"></span>${x}</div>`).join(''); }
+  async function fetchArrayBuffer(url){ const res=await fetch(url); if(!res.ok) throw new Error(`Fetch failed: ${res.status} ${res.statusText}`); return await res.arrayBuffer(); }
+  function readWorkbookToRows(arrayBuffer){ const wb=XLSX.read(arrayBuffer,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; return XLSX.utils.sheet_to_json(ws,{defval:null}); }
+  const normalizeHeader=h=>String(h||'').trim().toLowerCase();
+  function findColumnName(cols,cands){ const set=new Set(cols.map(normalizeHeader)); for(const c of cands){ if(set.has(normalizeHeader(c))){ const idx=cols.map(normalizeHeader).indexOf(normalizeHeader(c)); return cols[idx]; } } return null; }
+  function toInt(v){ if(v==null||v==='') return 0; if(typeof v==='number') return Math.max(0,Math.floor(v)); const n=parseInt(String(v).replace(/[^0-9\-]/g,''),10); return Number.isFinite(n)?Math.max(0,n):0; }
+  function isTruthy(v){ if(typeof v==='boolean') return v; if(typeof v==='number') return v!==0; if(v==null) return false; const s=String(v).trim().toLowerCase(); return ["true","yes","y","1","legendary","mythical"].includes(s); }
+
+  // Data shaping
+  function normalizeRows(rows){ if(!rows.length) return []; const cols=Object.keys(rows[0]||{});
+    const nameCol=findColumnName(cols,["Name","Pokemon","Pokémon","Species","Mon","Entity","Title"])||cols[0];
+    const hpCol=findColumnName(cols,["hp","HP"]), atkCol=findColumnName(cols,["attack","atk","Attack","Atk"]), defCol=findColumnName(cols,["defense","def","Defense","Def"]);
+    const spaCol=findColumnName(cols,["sp. atk","sp atk","sp_atk","spa","Sp. Atk","SpA","Sp.Attack","sp.attack","spattack"]);
+    const spdCol=findColumnName(cols,["sp. def","sp def","sp_def","spd","Sp. Def","SpD","Sp.Defense","sp.defense","spdefense"]);
+    const speCol=findColumnName(cols,["speed","spe","Speed","Spe"]);
+    const legCol=["Legendary","Mythical","IsLegendary","is_legendary","isLegendary","Legend","SubLegendary","IsMythical","is_mythical"].find(c=>cols.includes(c));
+    const out=[]; for(const r of rows){ const name=String(r[nameCol]??'').trim(); if(!name) continue; out.push({ name, hp:toInt(r[hpCol]), attack:toInt(r[atkCol]), defense:toInt(r[defCol]), spa:toInt(r[spaCol]), spd:toInt(r[spdCol]), speed:toInt(r[speCol]), legendary:legCol?isTruthy(r[legCol]):false }); }
+    return out; }
+  function filterPool(rows,{includeLegendaries,excludeMegas}){ const mega=/(\bmega\b|\bprimal\b|eternamax)/i; return rows.filter(r=>{ if(excludeMegas&&mega.test(r.name)) return false; if(!includeLegendaries&&r.legendary) return false; return STAT_KEYS.some(k=>(r[k]??0)>0); }); }
+
+  // Game helpers
+  function sampleWithoutReplacement(n,k){ const idx=Array.from({length:n},(_,i)=>i); for(let i=0;i<k;i++){ const j=i+Math.floor(Math.random()*(n-i)); [idx[i],idx[j]]=[idx[j],idx[i]]; } return idx.slice(0,k); }
+  function prizeForScore(s){
+    if(s<100) return "PSA Card";
+    if(s<200) return "2 packs";
+    if(s<300) return "Sleeved English Pack";
+    if(s<500) return "JP pack";
+    if(s<600) return "Booster Bundle";
+    if(s<700) return "3pack";
+    if(s<800) return "ETB";
+    return "PC ETB";
+  }
+  function tierIndexForScore(s){
+    if(s<100) return 0; if(s<200) return 1; if(s<300) return 2; if(s<500) return 3; if(s<600) return 4; if(s<700) return 5; if(s<800) return 6; return 7;
+  }
+  const TIERS = [
+    {name:'PSA Card', bound:100, key:'psa'},
+    {name:'2 packs', bound:200, key:'twopacks'},
+    {name:'Sleeved English Pack', bound:300, key:'sleeved'},
+    {name:'JP pack', bound:500, key:'jp'},
+    {name:'Booster Bundle', bound:600, key:'bundle'},
+    {name:'3pack', bound:700, key:'threepack'},
+    {name:'ETB', bound:800, key:'etb'},
+    {name:'PC ETB', bound:Infinity, key:'pcetb'},
+  ];
+
+  // Custom mode helpers
+  function refreshPickerList(){ monPickerList.replaceChildren(); const names=Array.from(new Set(pool.map(r=>r.name))).sort((a,b)=>a.localeCompare(b)); for(const n of names){ const o=document.createElement('option'); o.value=n; monPickerList.appendChild(o); } }
+  function findMonByNameLike(q){ if(!q) return null; const ql=q.trim().toLowerCase(); let m=pool.find(r=>r.name.toLowerCase()===ql); if(m) return m; return pool.find(r=>r.name.toLowerCase().includes(ql))||null; }
+  function isMonSelectable(name,state){ if(cbAllowDupes.checked) return true; return !state.chosenMonNames.has(name); }
+
+  function renderUsedStats(used,hIdx,hMode){ const wrap=document.createElement('div'); wrap.style.display='flex'; wrap.style.gap='8px'; STAT_LABELS.forEach((lab,i)=>{ const b=document.createElement('span'); b.className=`badge ${used.has(i)?'used':''}`; b.textContent=lab; if(i===hIdx&&hMode==='high') b.classList.add('hint-high'); if(i===hIdx&&hMode==='low') b.classList.add('hint-low'); wrap.appendChild(b); }); usedStatsEl.replaceChildren(wrap); }
+
+  function renderCurrentMon(state){ const {step,usedStats,mode}=state; let mon=null; let hintIdx=-1, hintMode=null;
+    if(mode==='choose'){
+      if(!state.customMon){
+        monNameEl.textContent=`#${step+1}/6 — Pick a Pokémon above`;
+        renderUsedStats(usedStats,-1,null);
+        monStatsEl.replaceChildren();
+        const info=document.createElement('div'); info.className='sub'; info.textContent='Select a Pokémon using the chooser above to see stats.'; monStatsEl.appendChild(info);
+        return;
+      }
+      mon=state.customMon;
+    } else {
+      mon=state.draws[step];
+      const values=STAT_KEYS.map(k=>mon[k]||0); const avail=values.map((v,i)=>usedStats.has(i)?null:v);
+      if(mode==='high'){ let best=-1,idx=-1; for(let i=0;i<6;i++) if(avail[i]!=null&&avail[i]>best){best=avail[i];idx=i;} hintIdx=idx; hintMode='high'; }
+      else if(mode==='low'){ let best=1e9,idx=-1; for(let i=0;i<6;i++) if(avail[i]!=null&&avail[i]<best){best=avail[i];idx=i;} hintIdx=idx; hintMode='low'; }
+      else if(mode==='standard'){ const a=avail.map((v,i)=>v!=null?i:-1).filter(i=>i>=0); hintIdx=a.length?a[Math.floor(Math.random()*a.length)]:-1; hintMode=null; }
+    }
+    monNameEl.textContent = `#${step+1}/6 — ${mon.name}`;
+    renderUsedStats(usedStats, hintIdx, hintMode);
+    monStatsEl.replaceChildren();
+    STAT_KEYS.forEach((_,i)=>{
+      const el=document.createElement('div'); el.className='stat';
+      if(i===hintIdx&&state.mode==='high') el.classList.add('hint-high');
+      if(i===hintIdx&&state.mode==='low') el.classList.add('hint-low');
+      const val = mon[STAT_KEYS[i]] || 0;
+      const used = usedStats.has(i);
+      el.innerHTML = `<div class="label">${STAT_LABELS[i]}</div><div class="value">${val}</div>`;
+      const b=document.createElement('button'); b.className='btn pick'; b.textContent=used?'Used':`Pick ${STAT_LABELS[i]}`; b.disabled=used; b.addEventListener('click',()=>onPickStat(i,val)); el.appendChild(b);
+      monStatsEl.appendChild(el);
+    });
+    if(state.mode!=='manual'&&state.mode!=='choose'&&hintIdx>=0) setTimeout(()=>onPickStat(hintIdx,mon[STAT_KEYS[hintIdx]]||0),250);
+  }
+
+  function addPickRow(step,name,statIdx,val){ const tr=document.createElement('tr'); tr.innerHTML=`<td>${step+1}</td><td>${name}</td><td>${STAT_LABELS[statIdx]}</td><td>${val}</td>`; picksEl.appendChild(tr); }
+  function finalize(state){ monNameEl.textContent='Finished!'; monStatsEl.replaceChildren(); renderUsedStats(state.usedStats); kPrize.textContent=prizeForScore(state.total); btnPlayAgain.disabled=false; try{recordAttempt(state)}catch(e){console.error(e)} }
+
+  function onPickStat(statIdx,val){ const s=window.__GAME_STATE__; if(!s||s.usedStats.has(statIdx)) return; const pname = (s.mode==='choose' ? (s.customMon?.name || 'Unknown') : s.draws[s.step].name);
+    if(s.mode==='choose' && !isMonSelectable(pname, s)) { alert('This Pokémon is already used (toggle duplicates if you want to reuse).'); return; }
+    s.usedStats.add(statIdx); s.total+=(val||0);
+    s.pickHistory.push({step:s.step+1,name:pname,stat:STAT_LABELS[statIdx],value:(val||0)});
+    addPickRow(s.step, pname, statIdx, (val||0));
+    if(s.mode==='choose' && !cbAllowDupes.checked) s.chosenMonNames.add(pname);
+    s.step+=1; s.customMon=null; kTotal.textContent=s.total; kPrize.textContent=prizeForScore(s.total); kStep.textContent=s.step<=6?`${s.step} / 6`:`6 / 6`;
+    if(s.step>=6) finalize(s); else renderCurrentMon(s);
+  }
+
+  function startGame(){ if(pool.length<6){ alert('Not enough Pokémon in pool after filtering (need ≥ 6).'); return; }
+    localStorage.setItem(LS_KEYS.name,playerNameInput.value||''); localStorage.setItem(LS_KEYS.webhook,webhookUrlInput.value||''); localStorage.setItem(LS_KEYS.saveLocal,cbSaveLocal.checked?'1':'0');
+    picksEl.replaceChildren();
+    const mode=document.querySelector('input[name="mode"]:checked')?.value||'manual';
+    let draws = [];
+    if(mode==='choose') { draws = new Array(6).fill({}); } else { const idx=sampleWithoutReplacement(pool.length,6); draws=idx.map(i=>pool[i]); }
+    window.__GAME_STATE__={ draws, step:0, total:0, usedStats:new Set(), mode, pickHistory:[], customMon:null, chosenMonNames:new Set() };
+    kStep.textContent='1 / 6'; kTotal.textContent='0'; kPrize.textContent='–'; btnPlayAgain.disabled=true;
+    renderCurrentMon(window.__GAME_STATE__);
+  }
+  const playAgain=()=>startGame();
+
+  const randomId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  function recordAttempt(state){ const shouldLog=cbLogThisRun.checked&&cbSaveLocal.checked; const drawsOut = (state.mode==='choose') ? (state.pickHistory.map(p=>p.name)) : (state.draws.map(d=>d.name));
+    const attempt={ id:randomId(),version:'1.3',timestamp:new Date().toISOString(), player:(playerNameInput.value||'Anonymous').trim()||'Anonymous',mode:state.mode,total:state.total,prize:prizeForScore(state.total), includeLegendaries:cbIncludeLegendaries.checked,excludeMegas:cbExcludeMegas.checked, dataset:datasetMeta,draws:drawsOut,picks:state.pickHistory };
+    if(shouldLog){ appendToLog(attempt); setStatus([`Attempt saved locally ✓`]); } else { setStatus([`Attempt NOT logged (toggle off).`]); }
+    const url=(webhookUrlInput.value||'').trim(); if(url&&shouldLog){ fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(attempt)}).then(r=>setStatus([`Attempt saved locally ✓, webhook: ${r.ok?'ok':'fail'} (${r.status})`])).catch(()=>setStatus([`Attempt saved locally ✓, webhook: failed`])); }
+  }
+
+  function refreshLogTable(){ ensureIdsInLog(); const log=getLog(); logTableBody.replaceChildren(); for(const row of log.slice(0,200)){ const tr=document.createElement('tr'); const time=new Date(row.timestamp).toLocaleString(); const tdActions=document.createElement('td'); tdActions.className='actions'; const del=document.createElement('button'); del.className='btn'; del.textContent='Delete'; del.addEventListener('click',()=>{ if(confirm('Delete this attempt from this browser?')) deleteFromLog(row.id); }); tdActions.appendChild(del); tr.innerHTML=`<td>${time}</td><td>${escapeHtml(row.player||'')}</td><td>${row.mode}</td><td>${row.total}</td><td>${row.prize}</td><td>${row.includeLegendaries?'Y':'N'}</td><td>${row.excludeMegas?'Y':'N'}</td>`; tr.appendChild(tdActions); logTableBody.appendChild(tr); } }
+
+  const escapeHtml=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m]));
+  function exportCSV(){ const log=getLog(); if(!log.length){ alert('No attempts in log.'); return; } const header=['id','timestamp','player','mode','total','prize','includeLegendaries','excludeMegas','datasetSource','datasetFilename','datasetCount','draw1','draw2','draw3','draw4','draw5','draw6','pick1_stat','pick1_value','pick1_name','pick2_stat','pick2_value','pick2_name','pick3_stat','pick3_value','pick3_name','pick4_stat','pick4_value','pick4_name','pick5_stat','pick5_value','pick5_name','pick6_stat','pick6_value','pick6_name']; const rows=[header]; for(const a of log){ const picks=a.picks||[]; const flat=[]; for(let i=0;i<6;i++){ const p=picks[i]||{stat:'',value:'',name:''}; flat.push(p.stat||'',p.value||'',p.name||''); } rows.push([a.id||'',a.timestamp,a.player||'',a.mode||'',a.total||0,a.prize||'',a.includeLegendaries?1:0,a.excludeMegas?1:0,(a.dataset?.source)||'',(a.dataset?.filename)||'',(a.dataset?.count)||'',...(a.draws||[]).concat(Array(6).fill('')).slice(0,6),...flat]); }
+    const csv=rows.map(r=>r.map(c=>typeof c==='string'?`"${c.replace(/"/g,'""')}"`:c).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='pokestat_attempts.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+  function clearLog(){ if(!confirm('Clear all attempts from this browser?')) return; setLog([]); }
+
+  function applyFiltersAndReport(){ const opts={ includeLegendaries:cbIncludeLegendaries.checked, excludeMegas:cbExcludeMegas.checked }; pool=filterPool(rawRows,opts); datasetMeta.count=pool.length; const legInfo=rawRows.some(r=>r.legendary)?'':' (legendary flag not found in file)'; setStatus([`Loaded rows: ${rawRows.length}`,`Playable pool after filters: ${pool.length}`,`Legendaries: ${opts.includeLegendaries?'allowed':'excluded'}${legInfo}`,`Megas/Primals/Eternamax: ${opts.excludeMegas?'excluded':'allowed'}`]); refreshPickerList(); }
+
+  // EV helpers
+  const DEFAULT_COSTS = {
+    psa: 100,
+    twopacks: 18,
+    sleeved: 8,
+    jp: 4.5,
+    bundle: 45,
+    threepack: 24, // defaulted to 3 × Sleeved English Pack
+    etb: 100,
+    pcetb: 100
+  };
+  const LS_COSTS_KEY = 'pokestat_costs_v1';
+  function loadCosts(){ try{ const obj = JSON.parse(localStorage.getItem(LS_COSTS_KEY)||'{}'); return {...DEFAULT_COSTS, ...obj}; } catch { return {...DEFAULT_COSTS}; } }
+  function saveCosts(c){ localStorage.setItem(LS_COSTS_KEY, JSON.stringify(c)); }
+  function mountTierCostTable(){ const costs = loadCosts(); const tbody = document.getElementById('tierCostRows'); tbody.replaceChildren(); for(const t of TIERS){ const tr = document.createElement('tr'); const id = `cost_${t.key}`; const v = costs[t.key]; tr.innerHTML = `<td>${t.name}</td><td><input id="${id}" type="number" step="0.01" value="${v}" style="width:120px; padding:6px; border-radius:8px; border:1px solid #1f2937; background:#0b1220; color:var(--text);"></td>`; tbody.appendChild(tr);} }
+  function readCostsFromUI(){ const costs = {}; for(const t of TIERS){ const el = document.getElementById(`cost_${t.key}`); costs[t.key] = parseFloat(el.value)||0; } saveCosts(costs); return costs; }
+
+  // Simulation (performance-friendly)
+  function simOne(mode){
+    // sample 6 mons
+    const n = pool.length; const idx = sampleWithoutReplacement(n, 6); const draws = idx.map(i=>pool[i]);
+    // state
+    const used = new Set(); let total = 0;
+    for(let step=0; step<6; step++){
+      const mon = draws[step];
+      // choose stat per mode
+      let choiceIdx = -1; let choiceVal = 0;
+      if(mode==='high' || mode==='low' || mode==='standard'){
+        const vals = STAT_KEYS.map((k,i)=> used.has(i) ? null : (mon[k]||0));
+        if(mode==='high'){
+          let best=-1, bi=-1; for(let i=0;i<6;i++){ const v=vals[i]; if(v!=null && v>best){ best=v; bi=i; } } choiceIdx=bi; choiceVal=best;
+        } else if(mode==='low'){
+          let best=1e9, bi=-1; for(let i=0;i<6;i++){ const v=vals[i]; if(v!=null && v<best){ best=v; bi=i; } } choiceIdx=bi; choiceVal=best;
+        } else { // standard random among available
+          const availIdx = []; for(let i=0;i<6;i++){ if(vals[i]!=null) availIdx.push(i); }
+          const bi = availIdx[Math.floor(Math.random()*availIdx.length)]; choiceIdx = bi; choiceVal = vals[bi];
+        }
+      } else { // manual/custom not simulated here
+        const availIdx = []; for(let i=0;i<6;i++){ if(!used.has(i)) availIdx.push(i); }
+        const bi = availIdx[Math.floor(Math.random()*availIdx.length)]; choiceIdx = bi; choiceVal = mon[STAT_KEYS[bi]]||0;
+      }
+      used.add(choiceIdx);
+      total += (choiceVal||0);
+    }
+    return tierIndexForScore(total);
+  }
+  function simulate(mode, trials){ const counts = new Array(TIERS.length).fill(0); for(let i=0;i<trials;i++){ counts[simOne(mode)]++; } return counts.map(c=>c/trials); }
+  function renderEVResults(modes, probsMap, costs, margin){
+    const container = document.getElementById('evResults');
+    const rows = [];
+    for(const m of modes){
+      const probs = probsMap[m];
+      // expected cost
+      let ev = 0; for(let i=0;i<TIERS.length;i++){ const key = TIERS[i].key; ev += probs[i] * (costs[key]||0); }
+      const price = ev / (1 - margin);
+      const price3 = price * 3;
+      const price3Disc = price3 * 0.9; // 10% bundle incentive
+      rows.push({mode:m, ev, price, price3, price3Disc, probs});
+    }
+    // Build HTML
+    const fmt = (x)=> isFinite(x)? `$${x.toFixed(2)}` : '—';
+    let html = '';
+    html += '<div style="overflow:auto">';
+    html += '<table><thead><tr><th>Mode</th><th>EV (cost)</th><th>Price / play</th><th>3 plays (no disc)</th><th>3 plays (−10%)</th>';
+    for(const t of TIERS){ html += `<th>P(${t.name})</th>`; }
+    html += '</tr></thead><tbody>';
+    for(const r of rows){ html += `<tr><td>${r.mode}</td><td>${fmt(r.ev)}</td><td>${fmt(r.price)}</td><td>${fmt(r.price3)}</td><td>${fmt(r.price3Disc)}</td>`; for(const p of r.probs){ html += `<td>${(p*100).toFixed(2)}%</td>`; } html += '</tr>'; }
+    html += '</tbody></table>';
+    html += '</div>';
+    container.innerHTML = html;
+  }
+
+  // Data loading options
+  const SAMPLE_CSV=`Name,HP,Attack,Defense,Sp.Attack,Sp.Defense,Speed\nPikachu,35,55,40,50,50,90\nBulbasaur,45,49,49,65,65,45\nCharmander,39,52,43,60,50,65\nSquirtle,44,48,65,50,64,43\nGengar,60,65,60,130,75,110\nEevee,55,55,50,45,65,55\nMachamp,90,130,80,65,85,55\nAlakazam,55,50,45,135,95,120`;
+  function loadSample(){ try{ const wb=XLSX.read(SAMPLE_CSV,{type:'string'}); const ws=wb.Sheets[wb.SheetNames[0]]; rawRows=normalizeRows(XLSX.utils.sheet_to_json(ws,{defval:null})); datasetMeta={source:'sample',filename:'embedded.csv',count:0}; applyFiltersAndReport(); }catch(e){ console.error(e); setStatus('Failed to load sample data.'); } }
+  async function loadServerFile(){ try{ setStatus('Fetching server file…'); const buf=await fetchArrayBuffer(DEFAULT_SERVER_PATH); rawRows=normalizeRows(readWorkbookToRows(buf)); datasetMeta={source:'server',filename:'Book1.xlsx',count:0}; applyFiltersAndReport(); }catch(e){ console.error(e); setStatus('Server file not found. Use sample data or upload your file.'); alert('Could not load /mnt/data/Book1.xlsx — please use the sample or upload option.'); } }
+  function handleFileSelected(file){ const reader=new FileReader(); reader.onload=ev=>{ try{ rawRows=normalizeRows(readWorkbookToRows(ev.target.result)); datasetMeta={source:'uploaded',filename:file.name,count:0}; applyFiltersAndReport(); }catch(err){ console.error(err); setStatus('Failed to parse file. Ensure it has Name + six base stat columns.'); alert('Parse failed — check your columns: Name, HP, Attack, Defense, Sp.Attack, Sp.Defense, Speed'); } }; reader.readAsArrayBuffer(file); }
+
+  // Mode toggling & events
+  function onModeChange(){ const mode=document.querySelector('input[name="mode"]:checked')?.value||'manual'; customModeBox.style.display=(mode==='choose')?'block':'none'; }
+  document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change', onModeChange));
+  btnChooseMon.addEventListener('click', ()=>{ const s=window.__GAME_STATE__; if(!s){ alert('Start a game first.'); return; } const name=monPickerInput.value.trim(); const m=findMonByNameLike(name); if(!m){ alert('No matching Pokémon found in the current pool.'); return; } if(!isMonSelectable(m.name, s)){ alert('That Pokémon is already used (disable duplicate block if desired).'); return; } s.customMon=m; renderCurrentMon(s); });
+  monPickerInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); btnChooseMon.click(); }});
+
+  // Wire events
+  btnLoadSample.addEventListener('click',loadSample);
+  btnLoadServer.addEventListener('click',loadServerFile);
+  fileInput.addEventListener('change',e=>{ if(e.target.files?.[0]) handleFileSelected(e.target.files[0]); });
+  cbIncludeLegendaries.addEventListener('change',applyFiltersAndReport);
+  cbExcludeMegas.addEventListener('change',applyFiltersAndReport);
+  btnStart.addEventListener('click',startGame);
+  btnPlayAgain.addEventListener('click',playAgain);
+  btnExportCSV.addEventListener('click',exportCSV);
+  btnClearLog.addEventListener('click',clearLog);
+
+  // EV panel events
+  const btnRunEV = document.getElementById('btnRunEV');
+  const btnResetCosts = document.getElementById('btnResetCosts');
+  btnRunEV.addEventListener('click', ()=>{
+    if(pool.length < 6){ alert('Load data first (need at least 6 in the pool after filters).'); return; }
+    const trials = Math.max(1000, Math.floor(parseInt(document.getElementById('evTrials').value)||50000));
+    const margin = Math.min(0.9, Math.max(0, (parseFloat(document.getElementById('evMargin').value)||40)/100));
+    const costs = readCostsFromUI();
+    setStatus([`Running ${trials.toLocaleString()} trials per mode…`]);
+    const modes = ['high','low','standard'];
+    const probsMap = {};
+    for(const m of modes){ probsMap[m] = simulate(m, trials); }
+    renderEVResults(modes, probsMap, costs, margin);
+    setStatus([`Ran ${trials.toLocaleString()} trials per mode. Adjust costs or margin to re-run.`]);
+  });
+  btnResetCosts.addEventListener('click', ()=>{ saveCosts(DEFAULT_COSTS); mountTierCostTable(); setStatus('Costs reset to defaults.'); });
+
+  // Init prefs and log view
+  (function initPrefs(){ playerNameInput.value=localStorage.getItem(LS_KEYS.name)||''; webhookUrlInput.value=localStorage.getItem(LS_KEYS.webhook)||''; cbSaveLocal.checked=(localStorage.getItem(LS_KEYS.saveLocal)||'1')==='1'; refreshLogTable(); onModeChange(); mountTierCostTable(); })();
+
+  // Self-tests
+  function runSelfTests(){
+    const tests=[]; const t=(name,cond)=>tests.push({name,pass:!!cond});
+    // Prize bands (updated)
+    t('Prize <100', prizeForScore(99)==='PSA Card');
+    t('Prize 100–200 low', prizeForScore(100)==='2 packs');
+    t('Prize 100–200 high', prizeForScore(199)==='2 packs');
+    t('Prize 200–300', prizeForScore(299)==='Sleeved English Pack');
+    t('Prize 300–500', prizeForScore(499)==='JP pack');
+    t('Prize 500–600', prizeForScore(599)==='Booster Bundle');
+    t('Prize 600–700', prizeForScore(699)==='3pack');
+    t('Prize 700–800', prizeForScore(799)==='ETB');
+    t('Prize 800+', prizeForScore(800)==='PC ETB');
+    // TIERS mapping
+    t('tierIndexForScore mapping', tierIndexForScore(50)===0 && tierIndexForScore(150)===1 && tierIndexForScore(250)===2 && tierIndexForScore(350)===3 && tierIndexForScore(550)===4 && tierIndexForScore(650)===5 && tierIndexForScore(750)===6 && tierIndexForScore(850)===7);
+    // Sampler uniqueness
+    const idx=sampleWithoutReplacement(10,6); t('Sample unique', new Set(idx).size===6);
+    // Logging & delete tests (non-destructive)
+    const backup=localStorage.getItem(LS_KEYS.attempts); const saveA=cbSaveLocal.checked; const saveR=cbLogThisRun.checked; const allowDupesState=cbAllowDupes.checked;
+    try{
+      const now=new Date().toISOString();
+      const legacy={timestamp:now,player:'Test',mode:'manual',total:123,prize:'JP pack',includeLegendaries:true,excludeMegas:true};
+      const withId={id:'zzz123',timestamp:now,player:'Test2',mode:'manual',total:456,prize:'ETB',includeLegendaries:true,excludeMegas:true};
+      localStorage.setItem(LS_KEYS.attempts, JSON.stringify([legacy,withId]));
+      ensureIdsInLog(); const afterEnsure=getLog(); t('ensureIdsInLog assigns id', !!afterEnsure[0].id);
+      const idToDelete=afterEnsure[1].id; deleteFromLog(idToDelete); const afterDelete=getLog(); t('deleteFromLog removes by id', afterDelete.every(r=>r.id!==idToDelete));
+      // Selective logging
+      localStorage.setItem(LS_KEYS.attempts,'[]'); cbSaveLocal.checked=true; cbLogThisRun.checked=true;
+      const dummyState=(tot)=>({ draws:Array.from({length:6},(_,i)=>({name:'Dummy'+i})), pickHistory:Array.from({length:6},(_,i)=>({step:i+1,name:'Dummy'+i,stat:'HP',value:10})), mode:'manual', total:tot, usedStats:new Set() });
+      recordAttempt(dummyState(111)); const len1=getLog().length; t('recordAttempt logs when enabled', len1===1);
+      cbLogThisRun.checked=false; recordAttempt(dummyState(222)); const len2=getLog().length; t('recordAttempt skips when disabled', len2===1);
+      // EV quick sanity (small run)
+      const oldPool = pool.slice(); pool = [
+        {name:'A',hp:10,attack:20,defense:30,spa:40,spd:50,speed:60,legendary:false},
+        {name:'B',hp:15,attack:25,defense:35,spa:45,spd:55,speed:65,legendary:false},
+        {name:'C',hp:12,attack:22,defense:32,spa:42,spd:52,speed:62,legendary:false},
+        {name:'D',hp:18,attack:28,defense:38,spa:48,spd:58,speed:68,legendary:false},
+        {name:'E',hp:11,attack:21,defense:31,spa:41,spd:51,speed:61,legendary:false},
+        {name:'F',hp:19,attack:29,defense:39,spa:49,spd:59,speed:69,legendary:false}
+      ];
+      const probs = simulate('standard', 1000); const sum = probs.reduce((a,b)=>a+b,0); t('simulate probs sum≈1', Math.abs(1-sum) < 0.02);
+      pool = oldPool;
+    } finally { cbSaveLocal.checked=saveA; cbLogThisRun.checked=saveR; cbAllowDupes.checked=allowDupesState; if(backup!==null) localStorage.setItem(LS_KEYS.attempts,backup); else localStorage.removeItem(LS_KEYS.attempts); }
+    const ok=tests.every(x=>x.pass); console.log('Self-tests:',tests); setStatus([`Self-tests: ${ok?'PASS':'FAIL'}`]);
+  }
+
+  // Default load & run tests
+  loadSample();
+  runSelfTests();
+  loadSample();
+  runSelfTests();
+  </script>
+</body>
+</html>
