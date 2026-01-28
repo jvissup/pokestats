@@ -1403,6 +1403,8 @@
     addPickRow(s.step, pname, statIdx, (val||0));
     if(s.mode==='choose' && !cbAllowDupes.checked) s.chosenMonNames.add(pname);
     s.step+=1; s.customMon=null; kTotal.textContent=s.total; kPrize.textContent=prizeForScore(s.total); kStep.textContent=s.step<=6?`${s.step} / 6`:`6 / 6`;
+    // Broadcast stat selection to display window
+    if(window.broadcastStatPick) window.broadcastStatPick(STAT_LABELS[statIdx], val, s.total, s.pickHistory);
     if(s.step>=6) finalize(s); else renderCurrentMon(s);
   }
 
@@ -1607,6 +1609,15 @@
   const broadcastChannel = new BroadcastChannel('pokemon-display');
   window.broadcastPokemon = (name, number) => {
     broadcastChannel.postMessage({ type: 'pokemon-update', name, number });
+  };
+  window.broadcastStatPick = (statName, statValue, totalScore, pickHistory) => {
+    broadcastChannel.postMessage({ 
+      type: 'stat-pick', 
+      statName, 
+      statValue, 
+      totalScore, 
+      pickHistory 
+    });
   };
   </script>
 </body>

@@ -70,7 +70,50 @@
     .pokemon-number{
       font-size:32px;
       color:#94a3b8;
-      margin:0;
+      margin:0 0 30px;
+    }
+    .total-score{
+      font-size:48px;
+      font-weight:900;
+      color:#34d399;
+      margin:20px 0;
+      text-shadow:0 4px 12px rgba(52,211,153,0.5);
+    }
+    .total-label{
+      font-size:24px;
+      color:#94a3b8;
+      margin-bottom:10px;
+    }
+    .stats-grid{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:16px;
+      margin-top:30px;
+    }
+    .stat{
+      background:#0b1220;
+      border:2px solid #1f2937;
+      border-radius:16px;
+      padding:20px;
+      display:grid;
+      gap:8px;
+    }
+    .stat.selected{
+      border-color:var(--accent);
+      box-shadow:0 0 20px rgba(34,211,238,0.3);
+    }
+    .stat .label{
+      font-size:16px;
+      color:#a3a3a3;
+      font-weight:600;
+    }
+    .stat .value{
+      font-size:32px;
+      font-weight:800;
+      color:var(--text);
+    }
+    .stat.unknown .value{
+      color:#94a3b8;
     }
   </style>
 </head>
@@ -83,6 +126,9 @@
       <img id="pokemonImage" class="pokemon-image" src="" alt="" />
       <h1 id="pokemonName" class="pokemon-name"></h1>
       <p id="pokemonNumber" class="pokemon-number"></p>
+      <div class="total-label">Total Score</div>
+      <div id="totalScore" class="total-score">0</div>
+      <div id="statsGrid" class="stats-grid"></div>
     </div>
   </div>
 
@@ -93,6 +139,14 @@
     const pokemonImage = document.getElementById('pokemonImage');
     const pokemonName = document.getElementById('pokemonName');
     const pokemonNumber = document.getElementById('pokemonNumber');
+    const totalScore = document.getElementById('totalScore');
+    const statsGrid = document.getElementById('statsGrid');
+
+    // Stat labels
+    const STAT_LABELS = ["HP","Attack","Defense","Sp. Atk","Sp. Def","Speed"];
+    
+    // Track selected stats
+    let selectedStats = {};
 
     // Listen for broadcasts from the main game
     const broadcastChannel = new BroadcastChannel('pokemon-display');
@@ -119,11 +173,55 @@
           };
           pokemonImage.alt = `Pokemon: ${name}`;
           
+          // Reset stats for new Pokemon - show all as unknown
+          renderStats();
+          
           // Show card with animation
           pokemonCard.classList.add('active');
         }, 50);
+      } else if (event.data.type === 'stat-pick') {
+        const { statName, statValue, totalScore: newTotal, pickHistory } = event.data;
+        
+        // Update total score
+        totalScore.textContent = newTotal;
+        
+        // Update selected stats from pick history
+        selectedStats = {};
+        pickHistory.forEach(pick => {
+          selectedStats[pick.stat] = pick.value;
+        });
+        
+        // Re-render stats
+        renderStats();
       }
     };
+
+    function renderStats() {
+      statsGrid.innerHTML = '';
+      
+      STAT_LABELS.forEach(label => {
+        const stat = document.createElement('div');
+        stat.className = 'stat';
+        
+        if (selectedStats[label] !== undefined) {
+          // Stat has been selected
+          stat.classList.add('selected');
+          stat.innerHTML = `
+            <div class="label">${label}</div>
+            <div class="value">${selectedStats[label]}</div>
+          `;
+        } else {
+          // Stat not yet selected
+          stat.classList.add('unknown');
+          stat.innerHTML = `
+            <div class="label">${label}</div>
+            <div class="value">?</div>
+          `;
+        }
+        
+        statsGrid.appendChild(stat);
+      });
+    }
 
     // Connection status
     console.log('Pokemon Display ready - waiting for game updates...');
