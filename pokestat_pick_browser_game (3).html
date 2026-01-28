@@ -1403,6 +1403,8 @@
     addPickRow(s.step, pname, statIdx, (val||0));
     if(s.mode==='choose' && !cbAllowDupes.checked) s.chosenMonNames.add(pname);
     s.step+=1; s.customMon=null; kTotal.textContent=s.total; kPrize.textContent=prizeForScore(s.total); kStep.textContent=s.step<=6?`${s.step} / 6`:`6 / 6`;
+    // Broadcast stat selection to display window
+    if(window.broadcastStatPick) window.broadcastStatPick(STAT_LABELS[statIdx], val, s.total, s.pickHistory);
     if(s.step>=6) finalize(s); else renderCurrentMon(s);
   }
 
@@ -1414,6 +1416,8 @@
     if(mode==='choose') { draws = new Array(6).fill({}); } else { const idx=sampleWithoutReplacement(pool.length,6); draws=idx.map(i=>pool[i]); }
     window.__GAME_STATE__={ draws, step:0, total:0, usedStats:new Set(), mode, pickHistory:[], customMon:null, chosenMonNames:new Set() };
     kStep.textContent='1 / 6'; kTotal.textContent='0'; kPrize.textContent='–'; btnPlayAgain.disabled=true;
+    // Broadcast game start to display window to reset state
+    if(window.broadcastGameStart) window.broadcastGameStart();
     renderCurrentMon(window.__GAME_STATE__);
   }
   const playAgain=()=>startGame();
@@ -1607,6 +1611,18 @@
   const broadcastChannel = new BroadcastChannel('pokemon-display');
   window.broadcastPokemon = (name, number) => {
     broadcastChannel.postMessage({ type: 'pokemon-update', name, number });
+  };
+  window.broadcastStatPick = (statName, statValue, totalScore, pickHistory) => {
+    broadcastChannel.postMessage({ 
+      type: 'stat-pick', 
+      statName, 
+      statValue, 
+      totalScore, 
+      pickHistory 
+    });
+  };
+  window.broadcastGameStart = () => {
+    broadcastChannel.postMessage({ type: 'game-start' });
   };
   </script>
 </body>
