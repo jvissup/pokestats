@@ -152,7 +152,12 @@
     const broadcastChannel = new BroadcastChannel('pokemon-display');
     
     broadcastChannel.onmessage = (event) => {
-      if (event.data.type === 'pokemon-update') {
+      if (event.data.type === 'game-start') {
+        // Reset state for new game
+        selectedStats = {};
+        totalScore.textContent = '0';
+        renderStats();
+      } else if (event.data.type === 'pokemon-update') {
         const { name, number } = event.data;
         
         // Hide waiting message, show card
@@ -173,14 +178,14 @@
           };
           pokemonImage.alt = `Pokemon: ${name}`;
           
-          // Reset stats for new Pokemon - show all as unknown
+          // Render stats based on current selection state (persists across Pokemon)
           renderStats();
           
           // Show card with animation
           pokemonCard.classList.add('active');
         }, 50);
       } else if (event.data.type === 'stat-pick') {
-        const { statName, statValue, totalScore: newTotal, pickHistory } = event.data;
+        const { totalScore: newTotal, pickHistory } = event.data;
         
         // Update total score
         totalScore.textContent = newTotal;

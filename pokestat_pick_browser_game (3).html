@@ -1416,6 +1416,8 @@
     if(mode==='choose') { draws = new Array(6).fill({}); } else { const idx=sampleWithoutReplacement(pool.length,6); draws=idx.map(i=>pool[i]); }
     window.__GAME_STATE__={ draws, step:0, total:0, usedStats:new Set(), mode, pickHistory:[], customMon:null, chosenMonNames:new Set() };
     kStep.textContent='1 / 6'; kTotal.textContent='0'; kPrize.textContent='–'; btnPlayAgain.disabled=true;
+    // Broadcast game start to display window to reset state
+    if(window.broadcastGameStart) window.broadcastGameStart();
     renderCurrentMon(window.__GAME_STATE__);
   }
   const playAgain=()=>startGame();
@@ -1618,6 +1620,9 @@
       totalScore, 
       pickHistory 
     });
+  };
+  window.broadcastGameStart = () => {
+    broadcastChannel.postMessage({ type: 'game-start' });
   };
   </script>
 </body>
